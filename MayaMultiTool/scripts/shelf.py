@@ -22,7 +22,7 @@ def create_shelf():
         label="MayaMultiTool",
         annotation="Open Maya Multi Tool",
         image1="MayaMultiTool.png",
-        imageOverlayLabel="MultiTool",
+        imageOverlayLabel="",
         command="import Main; Main.main()",
         sourceType="python",
     )
