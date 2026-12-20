@@ -11,18 +11,6 @@ def add_prefix_and_suffix(name, prefix, suffix):
     return prefix + name + suffix
 
 
-def watch_selection(on_selection_function):
-
-    return cmds.scriptJob(event=["SelectionChanged", on_selection_function])
-
-
-def stop_watch_selection(job):
-
-    if cmds.scriptJob(exists=job):
-
-        cmds.scriptJob(kill=job)
-
-
 def replace_text(name, find_text, replace_text):
 
     if find_text != "":

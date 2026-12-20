@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QWidget,
                                           )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
+import maya.cmds as cmds
 
 import maya.OpenMayaUI as omui
 from shiboken6 import wrapInstance
@@ -26,16 +27,15 @@ import wasd
 importlib.reload(wasd)
 
 
-
-
-def maya_main_window():
+def maya_main_window():  #always on top
     pointer = omui.MQtUtil.mainWindow()
     return wrapInstance(int(pointer), QWidget)
 
 
 class ProgramUI(QWidget):
 
-    #ui
+#region ui
+
 
     def __init__(self):
         super().__init__(maya_main_window())
@@ -46,17 +46,10 @@ class ProgramUI(QWidget):
         self.setWindowFlags(Qt.Window)
         self.create_ui()
 
-        self.selection_job = Rename.watch_selection(self.on_selection_changed)
+        self.connect_selection_changed()
+  
 
-
-    def closeEvent(self, event):
-
-        Rename.stop_watch_selection(self.selection_job)
-
-        super().closeEvent(event)
-
-
-    def create_ui(self):
+    def create_ui(self):         # ui         
 
         self.layout_main = QVBoxLayout(self)
 
@@ -72,7 +65,8 @@ class ProgramUI(QWidget):
 
         self.create_wasd_button()
         self.create_spawn_setting()
-        
+
+        self.tabs.currentChanged.connect(self.on_tab_changed)
 
         self.on_selection_changed()
 
@@ -87,7 +81,7 @@ class ProgramUI(QWidget):
 
         self.tabs.addTab(self.first_tab, "Rename Tool")
         self.tabs.addTab(self.second_tab, "WASD")
-        
+
 
         self.layout_first_tab = QVBoxLayout(self.first_tab)
         self.layout_second_tab = QVBoxLayout(self.second_tab)
@@ -191,9 +185,7 @@ class ProgramUI(QWidget):
         self.replace_line_edit.textChanged.connect(self.show_changes)
 
 
-    # colors
-
-    def create_custom_color_setting(self):
+    def create_custom_color_setting(self):     # color menu ui
 
         self.custom_color_hbox = QHBoxLayout()
 
@@ -208,24 +200,7 @@ class ProgramUI(QWidget):
         self.custom_color_button.clicked.connect(self.choose_color)
 
 
-    def choose_color(self):
-
-        color = QColorDialog.getColor()
-
-        if color.isValid():
-
-            self.custom_color = (
-                color.redF(),
-                color.greenF(),
-                color.blueF()
-            )
-
-            self.show_changes()
-
-
-    # wasd
-
-    def create_wasd_button(self):
+    def create_wasd_button(self):          #wasd ui
 
         group = QGroupBox("Navigation")
         layout = QVBoxLayout()
@@ -308,8 +283,21 @@ class ProgramUI(QWidget):
 
         self.spawn_button.clicked.connect(self.spawn_mesh)
 
+#endregion
 
-    # functions
+
+#region functions
+
+    def choose_color(self):
+
+            color = QColorDialog.getColor()
+
+            if color.isValid():
+
+                self.custom_color = (color.redF(), color.greenF(), color.blueF())
+
+                self.show_changes()
+
 
     def show_selection(self):
 
@@ -348,12 +336,6 @@ class ProgramUI(QWidget):
             self.selection_changes.addItem(item)
 
 
-    def on_selection_changed(self):
-
-        self.show_selection()
-        self.show_changes()
-
-
     def apply_changes(self):
 
         selection = Rename.get_selection()
@@ -366,11 +348,13 @@ class ProgramUI(QWidget):
         rgb = self.custom_color
 
         Rename.apply_changes(
+
             selection, prefix, suffix,
             find_text, replace_text, rgb
+
         )
 
-        self.custom_color = (0.8, 0.8, 0.8)
+      
 
         self.prefix_line_edit.clear()
         self.suffix_line_edit.clear()
@@ -387,3 +371,41 @@ class ProgramUI(QWidget):
         can_wasd = self.wasd_button.isChecked()
 
         wasd.spawn_mesh_at_location(can_wasd, mesh_type)
+
+
+    def on_tab_changed(self, index):
+        if index == 0:
+            self.wasd_button.setChecked(False)
+        
+
+    #endregion
+
+
+#region scriptjob
+
+    def connect_selection_changed(self):
+        selection_change_event = "SelectionChanged"
+        self.selection_job = cmds.scriptJob(
+            event=[selection_change_event, self.on_selection_changed]
+    )    
+
+
+    def on_selection_changed(self):
+        selected_objects = cmds.ls(selection=True, transforms=True)
+
+        self.show_selection()
+        self.show_changes()
+
+        if not selected_objects:
+            return
+
+
+    def closeEvent(self, event):
+
+        if cmds.scriptJob(exists=self.selection_job):
+                cmds.scriptJob(kill=self.selection_job, force=True)
+
+        super().closeEvent(event)
+
+
+#endregion    
